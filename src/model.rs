@@ -5,7 +5,10 @@ use fastembed::{
     UserDefinedEmbeddingModel,
 };
 
-use crate::Screen;
+use crate::{
+    Screen,
+    navigation::{Route, explicit_route},
+};
 
 pub(crate) type ModelError = Box<dyn std::error::Error + Send + Sync>;
 
@@ -137,6 +140,11 @@ pub(crate) fn match_command(
     text: &str,
     classifier: &mut Option<Classifier>,
 ) -> Result<Option<Screen>, ModelError> {
+    match explicit_route(text) {
+        Route::Destination(screen) => return Ok(Some(screen)),
+        Route::Hold => return Ok(None),
+        Route::Infer => {}
+    }
     let classifier = match classifier {
         Some(loaded) => loaded,
         None => classifier.insert(Classifier::load(Model::DEFAULT)?),

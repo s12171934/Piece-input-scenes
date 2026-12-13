@@ -1,8 +1,8 @@
-use std::time::Instant;
+use std::{collections::BTreeMap, time::Instant};
 
 use crate::{
     Screen,
-    model::{Classifier, Model, ModelError, Ranking},
+    model::{Classifier, Model, ModelError, Ranking, match_command},
 };
 
 use Screen::{Detail, Home, Settings};
@@ -76,7 +76,70 @@ const SMOKE_CASES: &[Case] = &[
     ("세부 내용을 보고 싶어", Some(Detail)),
     ("앱 설정을 열어 줘", Some(Settings)),
     ("어디든 가 줘", None),
+    ("봄으로 이동", Some(Home)),
+    ("홈 또는 봄으로 이동", None),
 ];
+
+const REGRESSION_BATCH: &str = include_str!("../docs/qa/natural-language-cases-0001-1000.tsv");
+
+struct RegressionCase {
+    id: &'static str,
+    category: &'static str,
+    expected: Option<Screen>,
+    text: &'static str,
+}
+
+fn regression_cases() -> impl Iterator<Item = RegressionCase> {
+    REGRESSION_BATCH.lines().skip(1).map(|line| {
+        let [id, category, expected, text] = line.split('\t').collect::<Vec<_>>()[..] else {
+            panic!("Invalid navigation case: {line}");
+        };
+        let expected = match expected {
+            "유지" => None,
+            title => Some(
+                Screen::ALL
+                    .into_iter()
+                    .find(|screen| screen.title() == title)
+                    .unwrap_or_else(|| panic!("Invalid destination in {id}: {title}")),
+            ),
+        };
+        RegressionCase {
+            id,
+            category,
+            expected,
+            text,
+        }
+    })
+}
+
+fn run_regression_batch(classifier: &mut Option<Classifier>) -> Result<(), ModelError> {
+    let mut categories = BTreeMap::<_, (usize, usize)>::new();
+    let mut failures = 0;
+    let mut total = 0;
+    for case in regression_cases() {
+        let actual = match_command(case.text, classifier)?;
+        let counts = categories.entry(case.category).or_default();
+        counts.1 += 1;
+        total += 1;
+        if actual == case.expected {
+            counts.0 += 1;
+        } else {
+            failures += 1;
+            println!(
+                "{} FAIL\t{}\t{:?}\t{actual:?}",
+                case.id, case.text, case.expected
+            );
+        }
+    }
+    for (category, (passed, cases)) in categories {
+        println!("{category}\t{passed}/{cases}");
+    }
+    println!("navigation regression\t{}/{total}", total - failures);
+    if failures > 0 {
+        return Err(format!("화면 이동 회귀 테스트 {failures}건 실패").into());
+    }
+    Ok(())
+}
 
 #[derive(Default)]
 struct Counts {
@@ -170,17 +233,50 @@ pub(crate) fn run(model: Model) -> Result<(), ModelError> {
         }
     }
     if app_model {
+        let mut classifier = Some(classifier);
         for &(text, expected) in SMOKE_CASES {
-            let rank = classifier.rank(text)?;
-            let actual = rank.destination(score, margin);
-            println!(
-                "app example: {text}\t{expected:?}\t{actual:?}\t{:.5}\t{:.5}",
-                rank.score, rank.margin
-            );
+            let actual = match_command(text, &mut classifier)?;
+            println!("app example: {text}\t{expected:?}\t{actual:?}");
             if actual != expected {
                 return Err(format!("앱 확인 문장의 결과가 다릅니다. {text}").into());
             }
         }
+        run_regression_batch(&mut classifier)?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::HashSet;
+
+    use super::*;
+    use crate::navigation::{Route, explicit_route};
+
+    #[test]
+    fn checks_the_1000_unique_cases_and_their_explicit_routes() {
+        let mut inputs = HashSet::new();
+        for (index, case) in regression_cases().enumerate() {
+            assert_eq!(case.id, format!("NAV-{:04}", index + 1));
+            assert!(inputs.insert(case.text), "duplicate input in {}", case.id);
+            let route = explicit_route(case.text);
+            match (case.category, case.expected) {
+                ("의미 추론", Some(_)) => {}
+                (_, Some(screen)) => assert_eq!(
+                    route,
+                    Route::Destination(screen),
+                    "{}: {}",
+                    case.id,
+                    case.text
+                ),
+                (_, None) => assert!(
+                    !matches!(route, Route::Destination(_)),
+                    "{}: {}",
+                    case.id,
+                    case.text
+                ),
+            }
+        }
+        assert_eq!(inputs.len(), 1000);
+    }
 }

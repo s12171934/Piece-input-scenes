@@ -11,7 +11,7 @@
 open "target/macos/Mac Input Scenes.app"
 ```
 
-한국어 명령을 사용하려면 최초 한 번 아래 명령으로 모델을 준비한다. 모델은 `~/Library/Application Support/Mac Input Scenes/models/e5`에 저장된다. 앱의 **화면 이동 명령**에 화면 이름이나 문장을 입력하고 Return 또는 **이동**을 누른다. 다른 위치를 사용하려면 모델 준비와 앱 실행에 같은 `MAC_INPUT_SCENES_MODELS` 값을 지정한다. 추론은 로컬 파일만 사용한다.
+앱의 **화면 이동 명령**에 화면 이름이나 문장을 입력하고 Return 또는 **이동**을 누른다. `상새 화면으로 이동`, `설졍을 열어 줘`처럼 오타가 있어도 유사한 목적지가 하나로 좁혀지면 해당 화면을 연다. 문장의 의미만으로 목적지를 찾는 명령을 쓰려면 최초 한 번 아래 명령으로 E5 모델을 준비한다. 모델은 `~/Library/Application Support/Mac Input Scenes/models/e5`에 저장된다. 다른 위치를 사용하려면 모델 준비와 앱 실행에 같은 `MAC_INPUT_SCENES_MODELS` 값을 지정한다. 추론은 로컬 파일만 사용한다.
 
 ```sh
 /usr/bin/python3 scripts/prepare-models.py e5
@@ -98,6 +98,8 @@ classDiagram
 
 ## 로컬 모델 탐색
 
+앱은 이름을 직접 입력하거나 화면을 지정하는 문장에서 먼저 목적지를 찾는다. 화면명은 한글 자모로 비교하며, 한 번의 입력 누락·추가·순서 변경·인접 키 오타로 목적지 하나가 확인되면 이동한다. 이동 대상이 여러 개이거나 이동을 취소하는 요청은 현재 화면을 유지한다. 의미로 목적지를 판단해야 하는 문장은 로컬 E5로 처리한다. [명령 구현](src/navigation.rs)
+
 앱은 INT8 multilingual-e5-small을 사용한다. 입력과 비교 예문을 모두 `query:`로 인코딩하고 코사인 유사도로 비교한다. 비교 예문에는 사이드바 화면명과 `상세 화면`·`상세화면` 같은 표기를 포함한다. 화면별 상위 두 점수를 75:25로 합산하며, 화면을 유지해야 하는 예문도 후보에 넣는다. 화면 후보가 1위이고 점수 **0.93 이상**과 1·2위 점수 차 **0.02 이상**을 충족하면 이동한다. [E5 모델 카드](https://huggingface.co/intfloat/multilingual-e5-small#faq) · [분류 구현](src/model.rs)
 
 초기 비교에서는 두 후보의 INT8 ONNX 변형을 `fastembed`에서 실행하고 화면 예문 중 가장 높은 유사도를 화면 점수로 사용했다. [fastembed 지원 모델](https://docs.rs/fastembed/latest/fastembed/enum.EmbeddingModel.html)
@@ -116,7 +118,7 @@ Apple M4에서 네트워크 접근을 차단하고 릴리스 빌드를 실행한
 | multilingual-e5-small | 3 | 0 | 9 | 13/22 | 1,397 ms | 11.7 ms | 1,141 MiB |
 | paraphrase-multilingual-MiniLM-L12-v2 | 0 | 0 | 12 | 10/22 | 1,494 ms | 13.8 ms | 1,163 MiB |
 
-현재 벤치마크는 화면 이름과 문장형 명령을 동일한 분류기로 확인한다. E5의 평가에는 앱과 같은 보류 기준을 사용한다. [화면명 검증 결과](docs/qa/natural-language-navigation.md)
+`--benchmark e5`는 E5 점수 평가에 이어 앱과 같은 경로에서 화면 이동 회귀 테스트 1,000개를 실행한다. 케이스마다 입력과 기대 화면을 기록하고, 실패가 있으면 종료 코드로 알린다. [테스트 케이스](docs/qa/natural-language-cases-0001-1000.tsv) · [검증 결과](docs/qa/natural-language-navigation.md)
 
 ```sh
 /usr/bin/python3 scripts/prepare-models.py all

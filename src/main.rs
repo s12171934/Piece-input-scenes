@@ -3,6 +3,7 @@ use eframe::egui;
 mod benchmark;
 mod command;
 mod model;
+mod navigation;
 mod shortcuts;
 
 const APP_NAME: &str = "Mac Input Scenes";
