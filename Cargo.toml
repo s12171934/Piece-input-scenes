@@ -6,3 +6,4 @@ rust-version = "1.96"
 
 [dependencies]
 eframe = "=0.38.0"
+fastembed = { version = "=7.8.2", default-features = false, features = ["fancy-regex", "ort-download-binaries-rustls-tls"] }
