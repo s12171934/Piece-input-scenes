@@ -1864,7 +1864,7 @@ dependencies = [
 
 [[package]]
 name = "input-scenes"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "fastembed",
  "module-api",
@@ -1873,7 +1873,7 @@ dependencies = [
 
 [[package]]
 name = "input-scenes-appkit"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "input-scenes",
  "module-api",
@@ -1884,7 +1884,7 @@ dependencies = [
 
 [[package]]
 name = "input-scenes-piece-runtime"
-version = "0.0.2"
+version = "0.0.3"
 dependencies = [
  "dispatch2",
  "input-scenes",

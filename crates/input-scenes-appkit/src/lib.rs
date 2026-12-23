@@ -491,12 +491,13 @@ fn set_note(field: &NSTextField, text: Option<&str>) {
     field.setHidden(text.is_none());
 }
 
+// 클래스 이름을 고정하지 않는다. 보드는 업데이트 뒤에도 이전 dylib을 메모리에 두므로 버전이 들어가는
+// 기본 이름을 써야 새 버전의 클래스를 등록할 수 있다.
 define_class!(
     /// 창 단축키를 받고, 화면을 옮긴 뒤 포커스를 잠시 맡는 루트 뷰.
     // SAFETY: NSView has no extra subclassing requirements and RootView does not implement Drop.
     #[unsafe(super(NSView))]
     #[thread_kind = MainThreadOnly]
-    #[name = "MacInputScenesRootView"]
     #[ivars = OnceCell<Weak<Shared>>]
     struct RootView;
 
@@ -575,7 +576,6 @@ define_class!(
     // SAFETY: NSObject has no subclassing requirements and Controls does not implement Drop.
     #[unsafe(super(NSObject))]
     #[thread_kind = MainThreadOnly]
-    #[name = "MacInputScenesControls"]
     #[ivars = Weak<Shared>]
     struct Controls;
 
