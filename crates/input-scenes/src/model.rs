@@ -10,20 +10,20 @@ use crate::{
     navigation::{Route, explicit_route},
 };
 
-pub(crate) type ModelError = Box<dyn std::error::Error + Send + Sync>;
+pub type ModelError = Box<dyn std::error::Error + Send + Sync>;
 
 #[derive(Clone, Copy)]
-pub(crate) enum Model {
+pub enum Model {
     E5,
     MiniLm,
 }
 
 impl Model {
-    pub(crate) const DEFAULT: Self = Self::E5;
-    pub(crate) const MIN_SCORE: f32 = 0.93;
-    pub(crate) const MIN_MARGIN: f32 = 0.02;
+    pub const DEFAULT: Self = Self::E5;
+    pub const MIN_SCORE: f32 = 0.93;
+    pub const MIN_MARGIN: f32 = 0.02;
 
-    pub(crate) fn name(self) -> &'static str {
+    pub fn name(self) -> &'static str {
         match self {
             Self::E5 => "e5",
             Self::MiniLm => "minilm",
@@ -130,13 +130,13 @@ const EXAMPLES: [(Option<Screen>, &[&str]); 4] = [
     ),
 ];
 
-pub(crate) struct Classifier {
+pub struct Classifier {
     model: Model,
     encoder: TextEmbedding,
     examples: Vec<(Option<Screen>, Vec<Embedding>)>,
 }
 
-pub(crate) fn match_command(
+pub fn match_command(
     text: &str,
     classifier: &mut Option<Classifier>,
 ) -> Result<Option<Screen>, ModelError> {
@@ -154,7 +154,7 @@ pub(crate) fn match_command(
 }
 
 impl Classifier {
-    pub(crate) fn load(model: Model) -> Result<Self, ModelError> {
+    pub fn load(model: Model) -> Result<Self, ModelError> {
         let root = env::var_os("MAC_INPUT_SCENES_MODELS")
             .map(PathBuf::from)
             .or_else(|| {
@@ -207,7 +207,7 @@ impl Classifier {
         })
     }
 
-    pub(crate) fn rank(&mut self, text: &str) -> Result<Ranking, ModelError> {
+    pub fn rank(&mut self, text: &str) -> Result<Ranking, ModelError> {
         let query = self.encoder.embed([self.model.encode(text)], None)?;
         let mut scores: Vec<_> = self
             .examples
@@ -240,14 +240,14 @@ fn reference_score(query: &[f32], examples: &[Embedding]) -> f32 {
 }
 
 #[derive(Clone, Copy)]
-pub(crate) struct Ranking {
-    pub(crate) screen: Option<Screen>,
-    pub(crate) score: f32,
-    pub(crate) margin: f32,
+pub struct Ranking {
+    pub screen: Option<Screen>,
+    pub score: f32,
+    pub margin: f32,
 }
 
 impl Ranking {
-    pub(crate) fn destination(self, min_score: f32, min_margin: f32) -> Option<Screen> {
+    pub fn destination(self, min_score: f32, min_margin: f32) -> Option<Screen> {
         if self.score.is_finite()
             && self.margin.is_finite()
             && self.score >= min_score

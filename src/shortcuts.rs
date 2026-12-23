@@ -1,6 +1,6 @@
 use eframe::egui::{self, Event, ImeEvent, Key};
 
-use crate::Screen;
+use input_scenes::Screen;
 
 pub(crate) const WINDOW_KEYS: [Key; 3] = [Key::Num1, Key::Num2, Key::Num3];
 pub(crate) const WINDOW_LABELS: [&str; 3] = ["⌘1", "⌘2", "⌘3"];

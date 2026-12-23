@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "id": "mac-input-scenes",
+  "title": "씬",
+  "version": "0.0.1",
+  "entryPoint": "crates/input-scenes/src/lib.rs",
+  "runtimeRelease": {
+    "asset": "piece-runtime.dylib"
+  },
+  "runtimeBuild": {
+    "manifestPath": "crates/peace-piece-runtime/Cargo.toml"
+  },
+  "presentation": {
+    "sidebar": {
+      "icon": "rectangle.on.rectangle",
+      "visibleByDefault": true
+    },
+    "settings": [
+      {
+        "key": "largeText",
+        "title": "초안과 상세 화면의 글자 크게 표시",
+        "defaultValue": false
+      },
+      {
+        "key": "showCharacterCount",
+        "title": "글자 수 표시",
+        "defaultValue": true
+      }
+    ]
+  }
+}

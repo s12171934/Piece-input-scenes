@@ -1,6 +1,6 @@
 use std::{collections::BTreeMap, time::Instant};
 
-use crate::{
+use input_scenes::{
     Screen,
     model::{Classifier, Model, ModelError, Ranking, match_command},
 };
@@ -251,7 +251,7 @@ mod tests {
     use std::collections::HashSet;
 
     use super::*;
-    use crate::navigation::{Route, explicit_route};
+    use input_scenes::navigation::{Route, explicit_route};
 
     #[test]
     fn checks_the_1000_unique_cases_and_their_explicit_routes() {

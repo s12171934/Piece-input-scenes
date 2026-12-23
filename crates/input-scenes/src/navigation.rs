@@ -1,7 +1,7 @@
 use crate::Screen;
 
 #[derive(Debug, PartialEq, Eq)]
-pub(crate) enum Route {
+pub enum Route {
     Destination(Screen),
     Hold,
     Infer,
@@ -119,7 +119,7 @@ const ALTERNATIVES: &[&str] = &[
     "/",
 ];
 
-pub(crate) fn explicit_route(text: &str) -> Route {
+pub fn explicit_route(text: &str) -> Route {
     let compact: String = text
         .chars()
         .filter(|c| {

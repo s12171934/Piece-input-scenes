@@ -1,9 +1,25 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/module-api",
+    "crates/module-host",
+    "crates/input-scenes",
+    "crates/input-scenes-appkit",
+    "crates/peace-piece-runtime",
+]
+
+[workspace.package]
+edition = "2024"
+rust-version = "1.96"
+publish = false
+
 [package]
 name = "mac-input-scenes"
 version = "0.1.0"
-edition = "2024"
-rust-version = "1.96"
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
 
 [dependencies]
 eframe = "=0.38.0"
-fastembed = { version = "=7.8.2", default-features = false, features = ["fancy-regex", "ort-download-binaries-rustls-tls"] }
+input-scenes = { path = "crates/input-scenes" }

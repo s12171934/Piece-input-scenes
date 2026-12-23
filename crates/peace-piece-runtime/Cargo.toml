@@ -1,0 +1,18 @@
+[package]
+name = "input-scenes-piece-runtime"
+version = "0.0.1"
+description = "Peace Piece 보드가 로드하는 실행 인터페이스(C ABI cdylib)"
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+module-api = { path = "../module-api" }
+module-host = { path = "../module-host" }
+input-scenes = { path = "../input-scenes" }
+input-scenes-appkit = { path = "../input-scenes-appkit" }
+dispatch2 = "0.3"
+objc2 = "0.6"

@@ -1,9 +1,8 @@
 use eframe::egui;
+use input_scenes::{Screen, model};
 
 mod benchmark;
 mod command;
-mod model;
-mod navigation;
 mod shortcuts;
 
 const APP_NAME: &str = "Mac Input Scenes";
@@ -39,8 +38,7 @@ fn run_app() -> eframe::Result {
         Box::new(|creation| {
             Ok(Box::new(AppState {
                 #[cfg(target_os = "macos")]
-                dictation_inbox: match command::dictation::Inbox::listen(creation.egui_ctx.clone())
-                {
+                dictation_inbox: match command::DictationInbox::listen(creation.egui_ctx.clone()) {
                     Ok(inbox) => Some(inbox),
                     Err(error) => {
                         eprintln!("Dictation receiver: {error}");
@@ -53,26 +51,6 @@ fn run_app() -> eframe::Result {
     )
 }
 
-#[derive(Clone, Copy, Debug, Default, Hash, PartialEq, Eq)]
-enum Screen {
-    #[default]
-    Home,
-    Detail,
-    Settings,
-}
-
-impl Screen {
-    const ALL: [Self; 3] = [Self::Home, Self::Detail, Self::Settings];
-
-    fn title(self) -> &'static str {
-        match self {
-            Self::Home => "홈",
-            Self::Detail => "상세",
-            Self::Settings => "설정",
-        }
-    }
-}
-
 #[derive(Default)]
 struct AppState {
     screen: Screen,
@@ -81,7 +59,7 @@ struct AppState {
     pending_screen: Option<Screen>,
     command: command::CommandInput,
     #[cfg(target_os = "macos")]
-    dictation_inbox: Option<command::dictation::Inbox>,
+    dictation_inbox: Option<command::DictationInbox>,
 }
 
 impl AppState {
@@ -213,7 +191,7 @@ impl eframe::App for AppState {
         if let Some(text) = self
             .dictation_inbox
             .as_ref()
-            .and_then(command::dictation::Inbox::take)
+            .and_then(command::DictationInbox::take)
         {
             self.command.submit_dictation(ctx, text);
         }

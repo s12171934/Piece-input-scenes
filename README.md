@@ -17,6 +17,33 @@ open "target/macos/Mac Input Scenes.app"
 /usr/bin/python3 scripts/prepare-models.py e5
 ```
 
+## peace piece 보드에서 사용
+
+이 저장소는 [peace piece 보드](https://github.com/s12171934/mac-module-shell)에 설치하는 피스 **씬**(`mac-input-scenes`)이기도 하다. 보드의 **둘러보기**에서 저장소 주소를 등록해 설치하고, **홈**에서 켠 뒤 연다. 홈·상세·설정은 피스 본문 위쪽의 버튼과 `⌘1`·`⌘2`·`⌘3`, 화면 이동 명령, 받아쓰기로 오간다.
+
+- 초안은 보드가 준 데이터 폴더의 `data/draft.txt`에 저장되어 피스를 다시 열어도 남는다. 화면은 홈에서 시작한다.
+- 보드의 피스 설정에서 **초안과 상세 화면의 글자 크게 표시**와 **글자 수 표시**를 바꾼다. 바꾼 값은 피스를 열 때 읽는다.
+- 의미 추론에는 독립 앱과 같은 위치의 E5 모델을 쓴다. 모델이 없어도 화면 이름이 있는 명령은 동작한다.
+- 받아쓰기 입력은 피스가 열려 있는 동안 받는다. 독립 앱과 피스를 함께 열면 먼저 연 쪽이 받고, 피스의 **설정** 화면에 연결 상태가 표시된다.
+
+| 위치 | 역할 |
+| --- | --- |
+| [piece.json](piece.json) | 보드가 읽는 피스 선언 |
+| [crates/input-scenes](crates/input-scenes/src/lib.rs) | 화면 판정, 로컬 모델, 받아쓰기 수신과 씬 모듈. 독립 앱도 함께 쓴다. |
+| [crates/input-scenes-appkit](crates/input-scenes-appkit/src/lib.rs) | 피스 본문의 AppKit 화면 |
+| [crates/peace-piece-runtime](crates/peace-piece-runtime/src/lib.rs) | 보드가 로드하는 `cdylib` |
+| `crates/module-api`, `crates/module-host` | 보드 모듈 계약의 사본. 다른 피스 저장소와 같은 코드다. |
+| [src](src/main.rs) | 독립 앱(`eframe`) |
+
+보드와 같은 방식으로 실행 파일을 빌드한다.
+
+```sh
+MACOSX_DEPLOYMENT_TARGET=14.0 cargo build --locked --release --lib --target aarch64-apple-darwin \
+  --manifest-path crates/peace-piece-runtime/Cargo.toml
+```
+
+배포할 때는 `piece.json`과 피스 크레이트의 버전을 함께 올리고 같은 값의 태그(`v0.0.1`)를 push한다. [릴리스 워크플로](.github/workflows/piece-release.yml)가 `piece-runtime.dylib`을 GitHub 릴리스에 올린다.
+
 ## 받아쓰기로 화면 이동
 
 Mac Input Scenes를 열고 받아쓰기 앱의 저장소에서 `open -g target/mac-dictation.app --args --scenes`로 실행한다. 실행 중인 받아쓰기는 먼저 종료한다. 받아쓰기 앱의 빌드와 단축키 설정은 [mac-dictation-toggle 실행 안내](https://github.com/s12171934/mac-dictation-toggle)를 참고한다.
@@ -104,9 +131,9 @@ classDiagram
 
 ## 로컬 모델 탐색
 
-앱은 이름을 직접 입력하거나 화면을 지정하는 문장에서 먼저 목적지를 찾는다. 화면명은 한글 자모로 비교하며, 한 번의 입력 누락·추가·순서 변경·인접 키 오타로 목적지 하나가 확인되면 이동한다. 이동 대상이 여러 개이거나 이동을 취소하는 요청은 현재 화면을 유지한다. 의미로 목적지를 판단해야 하는 문장은 로컬 E5로 처리한다. [명령 구현](src/navigation.rs)
+앱은 이름을 직접 입력하거나 화면을 지정하는 문장에서 먼저 목적지를 찾는다. 화면명은 한글 자모로 비교하며, 한 번의 입력 누락·추가·순서 변경·인접 키 오타로 목적지 하나가 확인되면 이동한다. 이동 대상이 여러 개이거나 이동을 취소하는 요청은 현재 화면을 유지한다. 의미로 목적지를 판단해야 하는 문장은 로컬 E5로 처리한다. [명령 구현](crates/input-scenes/src/navigation.rs)
 
-앱은 INT8 multilingual-e5-small을 사용한다. 입력과 비교 예문을 모두 `query:`로 인코딩하고 코사인 유사도로 비교한다. 비교 예문에는 사이드바 화면명과 `상세 화면`·`상세화면` 같은 표기를 포함한다. 화면별 상위 두 점수를 75:25로 합산하며, 화면을 유지해야 하는 예문도 후보에 넣는다. 화면 후보가 1위이고 점수 **0.93 이상**과 1·2위 점수 차 **0.02 이상**을 충족하면 이동한다. [E5 모델 카드](https://huggingface.co/intfloat/multilingual-e5-small#faq) · [분류 구현](src/model.rs)
+앱은 INT8 multilingual-e5-small을 사용한다. 입력과 비교 예문을 모두 `query:`로 인코딩하고 코사인 유사도로 비교한다. 비교 예문에는 사이드바 화면명과 `상세 화면`·`상세화면` 같은 표기를 포함한다. 화면별 상위 두 점수를 75:25로 합산하며, 화면을 유지해야 하는 예문도 후보에 넣는다. 화면 후보가 1위이고 점수 **0.93 이상**과 1·2위 점수 차 **0.02 이상**을 충족하면 이동한다. [E5 모델 카드](https://huggingface.co/intfloat/multilingual-e5-small#faq) · [분류 구현](crates/input-scenes/src/model.rs)
 
 초기 비교에서는 두 후보의 INT8 ONNX 변형을 `fastembed`에서 실행하고 화면 예문 중 가장 높은 유사도를 화면 점수로 사용했다. [fastembed 지원 모델](https://docs.rs/fastembed/latest/fastembed/enum.EmbeddingModel.html)
 
@@ -145,4 +172,4 @@ cargo build --release --locked
 | 새 화면에서 Tab으로 첫 컨트롤에 접근 | 이전 화면의 숨은 위젯으로 포커스가 돌아가지 않는다. |
 | 네트워크 연결 없이 자연어 예시 세 문장과 모호한 문장을 제출 | 각 예시는 대응하는 화면으로 이동한다. 모호한 문장은 현재 화면을 유지하고 재입력을 안내한다. |
 
-`cargo test`로 전환표, 최초 키 눌림 판정, 모호한 입력의 보류 규칙을 검증한다. 실제 Mac에서는 위 절차로 화면 렌더링, 두벌식 입력기, 활성 창 단축키, 오프라인 추론을 확인한다.
+`cargo test --workspace`로 전환표, 최초 키 눌림 판정, 모호한 입력의 보류 규칙을 검증한다. 실제 Mac에서는 위 절차로 화면 렌더링, 두벌식 입력기, 활성 창 단축키, 오프라인 추론을 확인한다.

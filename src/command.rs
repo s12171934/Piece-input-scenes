@@ -1,3 +1,5 @@
+#[cfg(target_os = "macos")]
+use std::sync::{Arc, Mutex};
 use std::{
     sync::mpsc::{self, Receiver, Sender, TryRecvError},
     thread,
@@ -5,7 +7,9 @@ use std::{
 
 use eframe::egui;
 
-use crate::{
+#[cfg(target_os = "macos")]
+use input_scenes::dictation;
+use input_scenes::{
     Screen,
     model::{ModelError, match_command},
 };
@@ -143,113 +147,30 @@ impl CommandInput {
     }
 }
 
+/// 받아쓰기 스레드가 남긴 마지막 문장. UI 스레드가 다음 프레임에 꺼낸다.
 #[cfg(target_os = "macos")]
-pub(crate) mod dictation {
-    use std::{
-        fs::{self, DirBuilder, OpenOptions},
-        io::{self, ErrorKind},
-        os::unix::{
-            fs::{DirBuilderExt, FileTypeExt, PermissionsExt},
-            net::UnixDatagram,
-        },
-        sync::{Arc, Mutex},
-        thread,
-    };
+pub(crate) struct DictationInbox {
+    latest: Arc<Mutex<Option<String>>>,
+    _receiver: dictation::Inbox,
+}
 
-    use eframe::egui;
-
-    const MAX_CHARS: usize = 240;
-    const MAX_BYTES: usize = MAX_CHARS * 4;
-
-    #[derive(Clone, Default)]
-    pub(crate) struct Inbox(Arc<Mutex<Option<String>>>);
-
-    impl Inbox {
-        pub(crate) fn listen(ctx: egui::Context) -> io::Result<Self> {
-            let directory = std::env::home_dir()
-                .ok_or_else(|| io::Error::other("사용자 홈 폴더를 찾을 수 없습니다."))?
-                .join("Library/Caches/local.mac-input-scenes");
-            match DirBuilder::new().mode(0o700).create(&directory) {
-                Ok(()) => {}
-                Err(error) if error.kind() == ErrorKind::AlreadyExists => {}
-                Err(error) => return Err(error),
-            }
-            let metadata = fs::symlink_metadata(&directory)?;
-            if !metadata.is_dir() || metadata.permissions().mode() & 0o077 != 0 {
-                return Err(io::Error::other(
-                    "받아쓰기 연결 폴더는 사용자 전용이어야 합니다.",
-                ));
-            }
-
-            // Hold the lock for the lifetime of the receiver so a second launch
-            // cannot remove the live socket. A crash leaves only a stale path.
-            let lock = OpenOptions::new()
-                .write(true)
-                .create(true)
-                .truncate(false)
-                .open(directory.join("dictation.lock"))?;
-            lock.try_lock()?;
-            let path = directory.join("dictation.sock");
-            match fs::symlink_metadata(&path) {
-                Ok(metadata) if metadata.file_type().is_socket() => fs::remove_file(&path)?,
-                Ok(_) => return Err(io::Error::other("받아쓰기 소켓 경로가 사용 중입니다.")),
-                Err(error) if error.kind() == ErrorKind::NotFound => {}
-                Err(error) => return Err(error),
-            }
-            let socket = UnixDatagram::bind(&path)?;
-            let inbox = Self::default();
-            let receiver = inbox.clone();
-            thread::Builder::new()
-                .name("dictation-inbox".into())
-                .spawn(move || {
-                    let mut packet = [0; MAX_BYTES + 1];
-                    loop {
-                        match socket.recv(&mut packet) {
-                            Ok(n) => {
-                                if let Some(text) = command_text(&packet[..n]) {
-                                    *receiver.0.lock().unwrap() = Some(text.to_owned());
-                                    ctx.request_repaint();
-                                }
-                            }
-                            Err(error) if error.kind() == ErrorKind::Interrupted => continue,
-                            Err(error) => {
-                                eprintln!("Dictation receiver: {error}");
-                                break;
-                            }
-                        }
-                    }
-                    let _ = fs::remove_file(path);
-                    drop(lock);
-                })?;
-            Ok(inbox)
-        }
-
-        pub(crate) fn take(&self) -> Option<String> {
-            self.0.lock().unwrap().take()
-        }
+#[cfg(target_os = "macos")]
+impl DictationInbox {
+    pub(crate) fn listen(ctx: egui::Context) -> std::io::Result<Self> {
+        let latest = Arc::new(Mutex::new(None));
+        let received = latest.clone();
+        let receiver = dictation::Inbox::listen(&dictation::default_directory()?, move |text| {
+            *received.lock().unwrap() = Some(text);
+            ctx.request_repaint();
+        })?;
+        Ok(Self {
+            latest,
+            _receiver: receiver,
+        })
     }
 
-    fn command_text(packet: &[u8]) -> Option<&str> {
-        let text = std::str::from_utf8(packet).ok()?.trim();
-        (packet.len() <= MAX_BYTES && !text.is_empty() && text.chars().count() <= MAX_CHARS)
-            .then_some(text)
-    }
-
-    #[cfg(test)]
-    #[test]
-    fn accepts_complete_korean_commands_and_rejects_invalid_packets() {
-        assert_eq!(
-            command_text("  설정 화면으로 이동.  ".as_bytes()),
-            Some("설정 화면으로 이동.")
-        );
-        for packet in [
-            b" ".as_slice(),
-            &[0xff],
-            "가".repeat(MAX_CHARS + 1).as_bytes(),
-            &vec![b' '; MAX_BYTES + 1],
-        ] {
-            assert_eq!(command_text(packet), None);
-        }
+    pub(crate) fn take(&self) -> Option<String> {
+        self.latest.lock().unwrap().take()
     }
 }
 
