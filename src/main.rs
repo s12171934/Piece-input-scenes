@@ -36,7 +36,20 @@ fn run_app() -> eframe::Result {
     eframe::run_native(
         APP_NAME,
         options,
-        Box::new(|_| Ok(Box::new(AppState::default()))),
+        Box::new(|creation| {
+            Ok(Box::new(AppState {
+                #[cfg(target_os = "macos")]
+                dictation_inbox: match command::dictation::Inbox::listen(creation.egui_ctx.clone())
+                {
+                    Ok(inbox) => Some(inbox),
+                    Err(error) => {
+                        eprintln!("Dictation receiver: {error}");
+                        None
+                    }
+                },
+                ..Default::default()
+            }))
+        }),
     )
 }
 
@@ -67,6 +80,8 @@ struct AppState {
     composing: bool,
     pending_screen: Option<Screen>,
     command: command::CommandInput,
+    #[cfg(target_os = "macos")]
+    dictation_inbox: Option<command::dictation::Inbox>,
 }
 
 impl AppState {
@@ -194,7 +209,15 @@ impl AppState {
 
 impl eframe::App for AppState {
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
-        if let Some(screen) = self.command.destination() {
+        #[cfg(target_os = "macos")]
+        if let Some(text) = self
+            .dictation_inbox
+            .as_ref()
+            .and_then(command::dictation::Inbox::take)
+        {
+            self.command.submit_dictation(ctx, text);
+        }
+        if let Some(screen) = self.command.destination(ctx) {
             self.pending_screen = Some(screen);
         }
         if ctx.input(|input| {

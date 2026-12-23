@@ -17,6 +17,12 @@ open "target/macos/Mac Input Scenes.app"
 /usr/bin/python3 scripts/prepare-models.py e5
 ```
 
+## 받아쓰기로 화면 이동
+
+Mac Input Scenes를 열고 받아쓰기 앱의 저장소에서 `open -g target/mac-dictation.app --args --scenes`로 실행한다. 실행 중인 받아쓰기는 먼저 종료한다. 받아쓰기 앱의 빌드와 단축키 설정은 [mac-dictation-toggle 실행 안내](https://github.com/s12171934/mac-dictation-toggle)를 참고한다.
+
+받아쓰기에서 “상세 화면으로 이동”을 말하거나 **받아쓰기 → 텍스트 입력 열기**에서 그 문장을 제출한다. Mac Input Scenes는 로컬 소켓으로 받은 최종 텍스트를 **화면 이동 명령**과 같은 방식으로 처리한다. 목적지가 명확하면 해당 본문과 사이드바 선택이 바뀌며 결과 안내가 표시된다. 입력이 모호하면 현재 화면을 유지한다. 창 하단의 **최근 받아쓰기 입력**에서 마지막으로 전달된 문장을 확인할 수 있다.
+
 ## 첫 프로토타입 개발 순서
 
 ```mermaid
