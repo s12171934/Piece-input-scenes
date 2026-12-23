@@ -515,6 +515,16 @@ define_class!(
             false
         }
 
+        #[unsafe(method(viewDidMoveToWindow))]
+        fn view_did_move_to_window(&self) {
+            unsafe { msg_send![super(self), viewDidMoveToWindow] }
+            if self.window().is_some()
+                && let Some(shared) = self.ivars().get().and_then(Weak::upgrade)
+            {
+                shared.send(actions::RELOAD_SETTINGS, Payload::Empty);
+            }
+        }
+
         #[unsafe(method(performKeyEquivalent:))]
         fn perform_key_equivalent(&self, event: &NSEvent) -> bool {
             self.shortcut(event)

@@ -35,6 +35,8 @@ pub mod actions {
     pub const RESOLVE: ActionId = ActionId("resolve");
     /// 한글 조합의 시작(`true`)과 끝(`false`).
     pub const SET_COMPOSING: ActionId = ActionId("set-composing");
+    /// 보드는 피스 설정을 여는 동안 세션을 유지한다. 본문을 다시 장착할 때 바뀐 값을 읽는다.
+    pub const RELOAD_SETTINGS: ActionId = ActionId("reload-settings");
 }
 
 const LARGE_TEXT: &str = "largeText";
@@ -132,6 +134,12 @@ impl ModuleFactory for ScenesFactory {
                     PayloadKind::Choice(&["true", "false"]),
                     vec![],
                 ),
+                action(
+                    actions::RELOAD_SETTINGS,
+                    "설정 다시 읽기",
+                    PayloadKind::Empty,
+                    vec![],
+                ),
             ],
             bindings: ["1", "2", "3"]
                 .into_iter()
@@ -165,6 +173,7 @@ impl ModuleFactory for ScenesFactory {
             data: self.data.clone(),
             dictation: self.dictation.clone(),
             matcher: self.matcher,
+            settings: None,
             results: None,
             inbox: None,
             worker: None,
@@ -181,6 +190,7 @@ struct ScenesModule {
     data: PathBuf,
     dictation: Option<PathBuf>,
     matcher: fn() -> Matcher,
+    settings: Option<Rc<dyn Settings>>,
     results: Option<Arc<dyn ResultSink>>,
     inbox: Option<dictation::Inbox>,
     worker: Option<Sender<(RequestId, String)>>,
@@ -204,6 +214,14 @@ impl ScenesModule {
             .and_then(|()| fs::write(&temporary, &self.state.draft))
             .and_then(|()| fs::rename(&temporary, self.draft_path()))
             .map_err(|error| format!("초안을 저장하지 못했습니다. {error}"))
+    }
+
+    fn read_settings(&mut self) -> Result<(), ModuleError> {
+        if let Some(settings) = &self.settings {
+            self.state.large_text = toggle(settings, LARGE_TEXT, false)?;
+            self.state.show_character_count = toggle(settings, SHOW_CHARACTER_COUNT, true)?;
+        }
+        Ok(())
     }
 
     fn cancel_request(&mut self) {
@@ -292,8 +310,8 @@ fn invalidate() -> Effects {
 
 impl Module for ScenesModule {
     fn start(&mut self, cx: ModuleContext) -> Effects {
-        self.state.large_text = toggle(&cx.settings, LARGE_TEXT, false)?;
-        self.state.show_character_count = toggle(&cx.settings, SHOW_CHARACTER_COUNT, true)?;
+        self.settings = Some(cx.settings);
+        self.read_settings()?;
         // 읽지 못한 초안을 빈 초안으로 덮어쓰지 않도록 시작을 멈춘다.
         self.state.draft = match fs::read_to_string(self.draft_path()) {
             Ok(draft) => draft,
@@ -333,6 +351,7 @@ impl Module for ScenesModule {
                     None => return Ok(vec![]),
                 }
             }
+            (actions::RELOAD_SETTINGS, Payload::Empty) => self.read_settings()?,
             _ => return Err("지원하지 않는 명령입니다.".into()),
         }
         invalidate()
@@ -392,6 +411,7 @@ impl Module for ScenesModule {
         self.inbox = None;
         self.worker = None;
         self.results = None;
+        self.settings = None;
         Ok(())
     }
 }
@@ -406,6 +426,7 @@ mod tests {
     struct Host {
         root: PathBuf,
         module: Box<dyn Module>,
+        settings: Rc<MemorySettings>,
         results: ResultQueue,
     }
 
@@ -427,15 +448,17 @@ mod tests {
             };
             let mut module = factory.create().unwrap();
             let results = ResultQueue::new(|| {});
+            let settings = Rc::new(MemorySettings::with(settings));
             module
                 .start(ModuleContext {
-                    settings: Rc::new(MemorySettings::with(settings)),
+                    settings: settings.clone(),
                     results: results.sink(MODULE_ID, ActivationId(1)),
                 })
                 .unwrap();
             Self {
                 root,
                 module,
+                settings,
                 results,
             }
         }
@@ -518,6 +541,16 @@ mod tests {
         let host = Host::start("draft", &[]);
         assert_eq!(host.state().screen, Screen::Home);
         assert_eq!(host.state().draft, "한글 초안");
+        host.clean();
+    }
+
+    #[test]
+    fn rereads_settings_changed_while_the_session_is_open() {
+        let mut host = Host::start("settings", &[]);
+        host.settings.write(LARGE_TEXT, "true").unwrap();
+        host.settings.write(SHOW_CHARACTER_COUNT, "false").unwrap();
+        host.send(actions::RELOAD_SETTINGS, Payload::Empty);
+        assert!(host.state().large_text && !host.state().show_character_count);
         host.clean();
     }
 

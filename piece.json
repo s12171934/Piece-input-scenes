@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "mac-input-scenes",
   "title": "씬",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "entryPoint": "crates/input-scenes/src/lib.rs",
   "runtimeRelease": {
     "asset": "piece-runtime.dylib"

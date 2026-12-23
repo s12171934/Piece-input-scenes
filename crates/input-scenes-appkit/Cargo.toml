@@ -1,6 +1,6 @@
 [package]
 name = "input-scenes-appkit"
-version = "0.0.1"
+version = "0.0.2"
 description = "씬 모듈의 AppKit 화면"
 edition.workspace = true
 rust-version.workspace = true
